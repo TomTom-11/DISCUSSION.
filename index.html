@@ -1,1 +1,256 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PREMIUM Showcase</title>
+  <style>
+    :root{
+      --bg:#0b0b0f;
+      --panel:#0f1116;
+      --accent: #ffffff;
+    }
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#050509, #0b0b0f);font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+    .wrap{display:flex;align-items:center;justify-content:center;height:100%;}
+    a.showLink{
+      display:inline-block;
+      padding:14px 22px;
+      background:linear-gradient(90deg,#ff6b6b,#ffb86b);
+      color:#111;
+      font-weight:700;
+      text-decoration:none;
+      border-radius:12px;
+      box-shadow:0 6px 30px rgba(255,107,107,.18), inset 0 -3px 6px rgba(0,0,0,.15);
+      transition:transform .12s ease, box-shadow .12s ease;
+    }
+    a.showLink:active{transform:translateY(2px)}
+    /* Overlay / modal */
+    .overlay{
+      position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+      background:linear-gradient(180deg, rgba(3,3,6,.7), rgba(8,8,12,.8));
+      z-index:40;padding:24px;
+    }
+    .panel{
+      width:100%; max-width:1100px; height:80vh; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.6);
+      display:grid; grid-template-rows: 1fr auto; overflow:hidden; border:1px solid rgba(255,255,255,0.03);
+    }
+    .canvas-wrap{position:relative; background:transparent;}
+    /* 3D canvas fills the area */
+    #three-canvas{width:100%; height:100%; display:block;}
+    .info{
+      padding:14px 18px; background:linear-gradient(180deg, rgba(0,0,0,0.35), rgba(0,0,0,0.45));
+      border-top:1px solid rgba(255,255,255,0.02); color:#ddd; font-size:13px;
+    }
+    .code{
+      font-family: "SFMono-Regular",Menlo,monospace; font-size:12.5px; color:#e6e6e6;
+      background: linear-gradient(90deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));
+      padding:12px; border-radius:8px; white-space:pre-wrap; overflow:auto; max-height:160px;
+    }
+    .closeBtn{
+      position:absolute; right:18px; top:18px; z-index:60; background:transparent;border:0;color:#fff;font-weight:700;
+      font-size:15px;padding:8px 10px;border-radius:8px; cursor:pointer; mix-blend-mode:screen;
+    }
+    /* Subtle footer text */
+    .muted{opacity:.8;font-size:12px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a href="#" class="showLink" id="openBtn">Voir le visuel PREMIUM</a>
+  </div>
 
+  <div class="overlay" id="overlay">
+    <div class="panel" role="dialog" aria-modal="true" aria-label="PREMIUM preview">
+      <button class="closeBtn" id="closeBtn">✕</button>
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="three-canvas"></canvas>
+      </div>
+      <div class="info">
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;">
+          <div class="muted">Configuration preview (la ligne de téléchargement externe a été supprimée pour sécurité)</div>
+          <div class="muted">Présenté</div>
+        </div>
+        <div style="height:8px"></div>
+        <div class="code" id="configBlock">
+getgenv().Owner = "Hellofriendme19"
+getgenv().Whitelist = {
+  --Userids of who can control the bot
+  1,
+  2,
+  3,
+}
+getgenv().Configuration = {
+  ['Guns'] = {"Aug", "Rifle"},
+  ['Strafe'] = "Random",
+  ['Void'] = "Unhittable",
+  ['Lerp'] = 0.001,
+  ['CFrame'] = {0, 1, 0},
+  ['Prediction'] = 4,
+  ['Multiplier'] = 5,
+  ['StompHeight'] = 4.4,
+  ['RandomStompOffset'] = 1,
+  ['TimeBeforeVoid'] = 1.4,
+  ["TimesAmmo"] = 5,
+  ['SpareAmmo'] = 3,
+  ['ForceAmmo'] = 1,
+  ['InstantRespawn'] = false,
+  ['Cooldown'] = 120,
+  ['DoubleBarrelTime'] = 0.11,
+  ['CustomAnimationPlay'] = false,
+  ['CustomAnimation'] = nil,
+  ['CustomAnimationSpeed'] = 1,
+  ['AuraRange'] = 250,
+  ['CrewID'] = 32570691,
+  ['VoidView'] = true,
+  ['AntiStomp'] = true,
+  ['HideScreen'] = true,
+  ['CustomPrefix'] = "!",
+  ['Fpscap'] = 150
+}
+-- Ligne supprimée pour sécurité:
+-- loadstring(game:HttpGet("https://xk5ng.github.io/Sniper-Bot-Rewrite"))()
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- three.js from CDN -->
+  <script src="https://unpkg.com/three@0.153.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.153.0/examples/js/loaders/FontLoader.js"></script>
+  <script src="https://unpkg.com/three@0.153.0/examples/js/geometries/TextGeometry.js"></script>
+
+  <script>
+  // UI open/close
+  const overlay = document.getElementById('overlay');
+  const openBtn = document.getElementById('openBtn');
+  const closeBtn = document.getElementById('closeBtn');
+  openBtn.addEventListener('click', (e)=>{ e.preventDefault(); overlay.style.display='flex'; initScene(); });
+  closeBtn.addEventListener('click', ()=>{ overlay.style.display='none'; disposeScene(); });
+
+  // three.js variables
+  let renderer, scene, camera, textMesh, composer, flamePoints = null, animId;
+  const canvas = document.getElementById('three-canvas');
+
+  function initScene(){
+    if (renderer) return; // already init
+    // renderer
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+    renderer.setSize(canvas.clientWidth || canvas.parentElement.clientWidth, canvas.parentElement.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // scene & camera
+    scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x0b0b0f, 0.03);
+    camera = new THREE.PerspectiveCamera(45, canvas.clientWidth / canvas.parentElement.clientHeight, 0.1, 1000);
+    camera.position.set(0, 0, 40);
+
+    // lights
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x222244, 0.7);
+    scene.add(hemi);
+    const dir = new THREE.DirectionalLight(0xffffff, 1.2);
+    dir.position.set(5,10,7);
+    scene.add(dir);
+
+    // Load font and create 3D text
+    const loader = new THREE.FontLoader();
+    loader.load('https://threejs.org/examples/fonts/helvetiker_regular.typeface.json', function(font){
+      const textGeo = new THREE.TextGeometry('PREMIUM', {
+        font: font,
+        size: 6,
+        height: 1.2,
+        curveSegments: 12,
+        bevelEnabled: true,
+        bevelThickness: 0.25,
+        bevelSize: 0.4,
+        bevelSegments: 5
+      });
+      textGeo.center();
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.35,
+        metalness: 0.05,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.9
+      });
+      textMesh = new THREE.Mesh(textGeo, mat);
+      scene.add(textMesh);
+
+      // add layered glowy clones for faux-volume + aura
+      for(let i=1;i<=3;i++){
+        const clone = new THREE.Mesh(textGeo, new THREE.MeshBasicMaterial({
+          color: 0xffb86b,
+          transparent:true,
+          opacity: 0.12 / i,
+          side: THREE.DoubleSide
+        }));
+        clone.scale.multiplyScalar(1 + 0.02*i);
+        scene.add(clone);
+      }
+
+      // add small particles (flame aura)
+      const pCount = 700;
+      const positions = new Float32Array(pCount * 3);
+      const sizes = new Float32Array(pCount);
+      for(let i=0;i<pCount;i++){
+        const a = (Math.random()-0.5) * 18;
+        const b = (Math.random()-0.5) * 6;
+        const c = (Math.random()-0.5) * 8;
+        positions[i*3+0]=a;
+        positions[i*3+1]=b - 2;
+        positions[i*3+2]=c;
+        sizes[i]=Math.random()*3 + 0.8;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      pGeo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+      const pMat = new THREE.PointsMaterial({
+        size:1.6,
+        transparent:true,
+        opacity:0.9,
+        map: generateParticleTexture(),
+        depthWrite:false,
+        blending: THREE.AdditiveBlending
+      });
+      flamePoints = new THREE.Points(pGeo, pMat);
+      scene.add(flamePoints);
+
+      animate();
+    });
+
+    window.addEventListener('resize', onResize);
+    onResize();
+  }
+
+  function generateParticleTexture(){
+    // small canvas texture resembling flame particle
+    const size = 64;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createRadialGradient(size/2,size/2,1,size/2,size/2,size/2);
+    grad.addColorStop(0,'rgba(255,255,255,1)');
+    grad.addColorStop(0.2,'rgba(255,200,120,0.9)');
+    grad.addColorStop(0.45,'rgba(255,120,60,0.6)');
+    grad.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,size,size);
+    const tex = new THREE.CanvasTexture(c);
+    return tex;
+  }
+
+  function animate(t){
+    animId = requestAnimationFrame(animate);
+    const time = (t||0) * 0.001;
+    if (textMesh){
+      textMesh.rotation.y = Math.sin(time*0.6) * 0.08;
+      textMesh.position.y = Math.sin(time*1.1) * 0.25;
+    }
+    if (flamePoints){
+      const pos = flamePoints.geometry.attributes.position.array;
+      for(let i=0;i<pos.length;i+=3){
+        // make particles slowly flicker upward with horizontal jitter
+        pos[i+1] += 0.02 * (0.5 + Math.sin((time*5 + i)%10) * 0.5);
+        pos[i+0] += (Math.random()-0.5)*0.08;
+        pos[i+2] += (Math.random()-0.5)*0.06;
+        // reset to baseline if too high
+        if (pos[i+1] > 12) pos[i+1] = -6 + Math
